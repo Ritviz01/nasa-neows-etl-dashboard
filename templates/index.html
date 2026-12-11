@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NASA Near-Earth Objects Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #faf6ef;
+      --surface: #fffdf9;
+      --border: #ebe3d5;
+      --text: #1f2421;
+      --muted: #6b726e;
+      --accent: #d96b27;
+      --accent-hover: #be5819;
+      --green: #2f7a4f;
+      --red: #c93b2b;
+      --haz-row: #fdeceb;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px 28px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 18px;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      color: var(--text);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+
+    /* Sync Bar */
+    .sync-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 18px;
+      padding: 14px 18px;
+    }
+
+    .sync-form {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .date-field {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .date-field input[type="date"] {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 7px 10px;
+      border-radius: 7px;
+      font-size: 13px;
+    }
+
+    .btn-sync {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 7px;
+      padding: 9px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .btn-sync:hover {
+      background: var(--accent-hover);
+    }
+
+    .sync-status {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .status-ok {
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    .status-fail {
+      color: var(--red);
+      font-weight: 600;
+    }
+
+    .error-banner {
+      border-color: #f3c6c0;
+      background: #fdeceb;
+      color: var(--red);
+      margin-bottom: 18px;
+      padding: 12px 16px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* KPI Row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .kpi-value {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.15;
+    }
+
+    .kpi-value.danger {
+      color: var(--red);
+    }
+
+    /* Charts Row */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .section-title {
+      margin: 0 0 14px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .donut-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      min-height: 220px;
+    }
+
+    .donut-canvas-box {
+      position: relative;
+      width: 195px;
+      height: 195px;
+      flex-shrink: 0;
+    }
+
+    .donut-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      text-align: center;
+    }
+
+    .donut-pct {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.1;
+    }
+
+    .donut-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .legend-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      color: var(--text);
+    }
+
+    .swatch {
+      width: 13px;
+      height: 13px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    /* Tables */
+    .table-card {
+      margin-bottom: 18px;
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th {
+      text-align: left;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 11px 12px;
+      font-size: 13px;
+      color: var(--text);
+      border-bottom: 1px solid #f2ece1;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr.haz-row td {
+      background: var(--haz-row);
+    }
+
+    .haz-text {
+      color: var(--red);
+      font-weight: 700;
+    }
+
+    .jpl-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .jpl-link:hover {
+      text-decoration: underline;
+    }
+
+    .empty-msg {
+      text-align: center;
+      color: var(--muted);
+      padding: 20px;
+    }
+
+    @media (max-width: 900px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 540px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>NASA Near-Earth Objects Dashboard</h1>
+
+    <!-- Top Sync Bar -->
+    <div class="card sync-bar">
+      <form class="sync-form" action="/sync" method="post" id="syncForm">
+        <label class="date-field">
+          Start:
+          <input type="date" name="start_date" value="{{ default_start }}" required />
+        </label>
+        <label class="date-field">
+          End:
+          <input type="date" name="end_date" value="{{ default_end }}" required />
+        </label>
+        <button type="submit" class="btn-sync" id="syncBtn">Sync from NASA</button>
+      </form>
+
+      <div class="sync-status" id="syncStatus">
+        {% if data.latest_run %}
+          Last sync:
+          <span class="{{ 'status-ok' if data.latest_run.status == 'SUCCESS' else 'status-fail' }}">
+            {{ data.latest_run.status }}
+          </span>
+          | {{ "{:,}".format(data.latest_run.fetched | default(0)) }} fetched / {{ "{:,}".format(data.latest_run.loaded | default(0)) }} loaded
+        {% else %}
+          Ready to sync with NASA NeoWs API
+        {% endif %}
+      </div>
+    </div>
+
+    {% if sync_error %}
+    <div class="card error-banner">{{ sync_error }}</div>
+    {% endif %}
+
+    <!-- 4 KPI Cards (Exact Values) -->
+    <div class="kpi-grid">
+      <div class="card">
+        <div class="kpi-label">Total NEOs</div>
+        <div class="kpi-value">{{ "{:,}".format(data.kpis.total_neos | default(0)) }}</div>
+      </div>
+
+      <div class="card">
+        <div class="kpi-label">Hazardous</div>
+        <div class="kpi-value danger">{{ "{:,}".format(data.kpis.hazardous | default(0)) }}</div>
+      </div>
+
+      <div class="card">
+        <div class="kpi-label">Peak Velocity</div>
+        <div class="kpi-value">{{ "{:,.0f}".format(data.kpis.peak_velocity | default(0)) }} km/h</div>
+      </div>
+
+      <div class="card">
+        <div class="kpi-label">Closest Miss</div>
+        <div class="kpi-value">{{ "{:,.0f}".format(data.kpis.closest_miss | default(0)) }} km</div>
+      </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="charts-grid">
+      <div class="card">
+        <h2 class="section-title">Asteroids by approach date</h2>
+        <canvas id="approachBarChart" height="145"></canvas>
+      </div>
+
+      <div class="card">
+        <h2 class="section-title">Hazardous vs Safe</h2>
+        <div class="donut-wrap">
+          <div class="donut-canvas-box">
+            <canvas id="hazardDonutChart"></canvas>
+            <div class="donut-center">
+              <div class="donut-pct">{{ data.donut_chart.safe_pct | default(0) }}%</div>
+              <div class="donut-sub">Safe</div>
+            </div>
+          </div>
+          <div class="legend-list">
+            <div class="legend-item">
+              <span class="swatch" style="background: #2f7a4f;"></span>
+              <span>Safe: <strong>{{ "{:,}".format(data.donut_chart.safe_count | default(0)) }}</strong></span>
+            </div>
+            <div class="legend-item">
+              <span class="swatch" style="background: #c93b2b;"></span>
+              <span>Hazardous: <strong>{{ "{:,}".format(data.donut_chart.haz_count | default(0)) }}</strong></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NEO Table (Compact Metric Formatting) -->
+    <div class="card table-card">
+      <h2 class="section-title">NEO table</h2>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Approach date</th>
+              <th>Dia (m)</th>
+              <th>Speed (km/h)</th>
+              <th>Miss (km)</th>
+              <th>Hazardous</th>
+              <th>JPL</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for obj in data.objects %}
+            <tr class="{{ 'haz-row' if obj.is_hazardous else '' }}">
+              <td>{{ obj.neo_id }}</td>
+              <td>{{ obj.neo_name }}</td>
+              <td>{{ obj.approach_date }}</td>
+              <td class="compact-num" data-raw="{{ obj.dia_m }}">{{ "{:,.0f}".format(obj.dia_m | default(0)) }}</td>
+              <td class="compact-num" data-raw="{{ obj.speed_kmh }}">{{ "{:,.0f}".format(obj.speed_kmh | default(0)) }}</td>
+              <td class="compact-num" data-raw="{{ obj.miss_km }}">{{ "{:,.0f}".format(obj.miss_km | default(0)) }}</td>
+              <td class="{{ 'haz-text' if obj.is_hazardous else '' }}">
+                {{ 'YES' if obj.is_hazardous else 'No' }}
+              </td>
+              <td>
+                {% if obj.jpl_url %}
+                  <a class="jpl-link" href="{{ obj.jpl_url }}" target="_blank" rel="noopener">link</a>
+                {% else %}
+                  -
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="8" class="empty-msg">No asteroid records yet. Pick dates above and click Sync from NASA.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Recent Runs Table -->
+    <div class="card table-card">
+      <h2 class="section-title">Recent fetch runs (ops.fetch_runs)</h2>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Run ID</th>
+              <th>Date range</th>
+              <th>Fetched</th>
+              <th>Loaded</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for run in data.runs %}
+            <tr>
+              <td>{{ run.run_id }}</td>
+              <td>{{ run.start_date }} to {{ run.end_date }}</td>
+              <td>{{ "{:,}".format(run.fetched | default(0)) }}</td>
+              <td>{{ "{:,}".format(run.loaded | default(0)) }}</td>
+              <td class="{{ 'status-ok' if run.status == 'SUCCESS' else 'status-fail' }}">
+                {{ run.status }}
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="5" class="empty-msg">No pipeline runs recorded yet.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const barPayload = {{ data.bar_chart | default({"full_dates": [], "labels": [], "values": []}) | tojson }};
+    const donutPayload = {{ data.donut_chart | default({"safe_count": 0, "haz_count": 0, "safe_pct": 0}) | tojson }};
+
+    // Format table metric cells into compact M / K while preserving exact value on hover
+    function formatCompact(num) {
+      const absVal = Math.abs(num);
+      if (absVal >= 1e9) return (num / 1e9).toFixed(1).replace(/\.0$/, "") + "B";
+      if (absVal >= 1e6) return (num / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+      if (absVal >= 1e3) return (num / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
+      return Math.round(num).toLocaleString();
+    }
+
+    document.querySelectorAll("td.compact-num").forEach((cell) => {
+      const raw = Number(cell.dataset.raw);
+      if (!Number.isNaN(raw)) {
+        cell.title = Math.round(raw).toLocaleString();
+        cell.textContent = formatCompact(raw);
+      }
+    });
+
+    // Show instant feedback when syncing with NASA
+    const syncForm = document.getElementById("syncForm");
+    const syncBtn = document.getElementById("syncBtn");
+    const syncStatus = document.getElementById("syncStatus");
+    if (syncForm) {
+      syncForm.addEventListener("submit", () => {
+        syncBtn.disabled = true;
+        syncBtn.textContent = "Syncing...";
+        syncStatus.textContent = "Fetching live data from NASA NeoWs and updating Neon...";
+      });
+    }
+
+    // Plugin to draw count labels above each bar like the mockup
+    const barValueLabels = {
+      id: "barValueLabels",
+      afterDatasetsDraw(chart) {
+        const { ctx } = chart;
+        ctx.save();
+        ctx.font = "600 11px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Arial, sans-serif";
+        ctx.fillStyle = "#4b524e";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+
+        chart.data.datasets.forEach((dataset, datasetIndex) => {
+          const meta = chart.getDatasetMeta(datasetIndex);
+          meta.data.forEach((bar, index) => {
+            const val = dataset.data[index];
+            if (val !== undefined && val !== null) {
+              ctx.fillText(val, bar.x, bar.y - 4);
+            }
+          });
+        });
+        ctx.restore();
+      }
+    };
+
+    const barCtx = document.getElementById("approachBarChart");
+    if (barCtx) {
+      new Chart(barCtx, {
+        type: "bar",
+        data: {
+          labels: barPayload.labels || [],
+          datasets: [{
+            label: "Asteroids",
+            data: barPayload.values || [],
+            backgroundColor: "#d96b27",
+            hoverBackgroundColor: "#be5819",
+            borderRadius: 4,
+            maxBarThickness: 46
+          }]
+        },
+        plugins: [barValueLabels],
+        options: {
+          responsive: true,
+          layout: { padding: { top: 18 } },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                title: (items) => {
+                  const idx = items[0]?.dataIndex ?? 0;
+                  return (barPayload.full_dates && barPayload.full_dates[idx]) || items[0]?.label || "";
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              border: { display: false },
+              ticks: { color: "#6b726e", font: { size: 11 } }
+            },
+            y: {
+              beginAtZero: true,
+              border: { display: false },
+              grid: { color: "#efe9dd" },
+              ticks: { color: "#6b726e", precision: 0, font: { size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    const donutCtx = document.getElementById("hazardDonutChart");
+    if (donutCtx) {
+      const safeVal = Number(donutPayload.safe_count || 0);
+      const hazVal = Number(donutPayload.haz_count || 0);
+      const hasData = (safeVal + hazVal) > 0;
+      new Chart(donutCtx, {
+        type: "doughnut",
+        data: {
+          labels: ["Safe", "Hazardous"],
+          datasets: [{
+            data: hasData ? [safeVal, hazVal] : [1, 0],
+            backgroundColor: hasData ? ["#2f7a4f", "#c93b2b"] : ["#e5dec9", "#e5dec9"],
+            borderWidth: 0,
+            hoverOffset: 3
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "66%",
+          plugins: {
+            legend: { display: false }
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>
