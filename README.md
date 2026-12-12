@@ -181,7 +181,7 @@ python -m src.nasa_etl
 python app.py
 ```
 
-Now open your browser and go to **http://127.0.0.1:5000**.
+Now open your browser and go to **https://nassadashboard.vercel.app/**.
 
 ---
 
